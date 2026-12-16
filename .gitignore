@@ -38,3 +38,5 @@ A_Semantic_Layer/0_data/README.md
 # build recreates it in ~3 minutes). Never committed: the binaries churn on every
 # re-index and a stale copy silently answers malloy_getContext with old graphs.
 context/chroma_db/
+
+.vscode/
