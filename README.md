@@ -47,8 +47,19 @@ flowchart LR
 - **Node Publisher** owns every MCP tool: `get_context`, `execute_query`,
   `compile_model`, `reload_package`, `get_skill`, `get_skill_set`,
   `get_workflow`, `list_packages`, `list_reports`, `show_report`, etc.
-- **Thin proxy** only forwards requests and exposes `/context/healthz` for the
-  Cloud Run startup probe. There is no custom retrieval engine or search index.
+- **Why the thin proxy is required:** Malloy Publisher's Node process listens on
+  two ports (`--port` for UI/REST and `--mcp-port` for MCP), while a Cloud Run
+  service routes traffic to only one container port (`--port 5050`). This thin
+  Python proxy is therefore **the smallest way to serve both UI and MCP from one
+  Cloud Run service**: it relays `/mcp` to the internal MCP port, proxies `/` and
+  `/api/v0/*` to the internal UI/REST port, and keeps `/context/healthz` for the
+  startup probe. There is no custom retrieval engine or search index in the
+  proxy.
+- **No separate MCP/UI Dockerfiles are needed:** `Dockerfile.mcp` and
+  `Dockerfile.ui` existed for the old two-Cloud-Run-service design. The unified
+  container (`Dockerfile` + `context/mcp_proxy.py`) replaces both; splitting
+  into two services would remove the proxy but add a second service, URL/auth
+  setup, deploy path and cost.
 - Packages are synced from `analytics-engineering/semantic_layer/workspace/` at
   build time into the gitignored `workspace/semantic_layer/` directory.
 

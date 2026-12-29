@@ -1,12 +1,25 @@
 """
 Thin Malloy Publisher MCP gateway (Cloud Run proxy).
 
-The Node @malloy-publisher/server process owns all MCP behavior: tools/list,
-get_context, execute_query, get_skill, get_skill_set, get_workflow, reports,
-etc. This FastAPI process only:
-  * relays every POST/GET /mcp request transparently to the Node MCP server;
-  * reverse-proxies the Publisher web UI and REST API;
-  * keeps /context/healthz (and /healthz) for the Cloud Run startup probe.
+WHY THIS PROXY EXISTS (smallest way to serve UI + MCP from one Cloud Run service):
+  The Node @malloy-publisher/server process listens on two separate ports:
+    * --port      REST API and web UI  (127.0.0.1:4000 in the container)
+    * --mcp-port  MCP server           (127.0.0.1:5051 in the container)
+  A Cloud Run service routes external traffic to only ONE container port
+  (public PORT 5050, set by `gcloud run deploy --port 5050`).
+  Therefore a small HTTP router on the public port is required to expose both
+  surfaces on one URL:
+    * POST/GET /mcp       -> relayed verbatim to Node MCP (UPSTREAM_MCP)
+    * / and /api/v0/*     -> reverse-proxied to Node UI/REST (NODE_UI_URL)
+    * /context/healthz    -> startup probe: reports Publisher package coverage
+  The old Dockerfile.mcp + Dockerfile.ui design deployed MCP and UI as two
+  separate Cloud Run services. This thin proxy is the minimum replacement that
+  keeps one Cloud Run service (one URL, one deployment, lower cost); splitting
+  back into two services would remove this file but add that second service.
+
+The Node Publisher owns all MCP behavior (tools/list, get_context,
+execute_query, get_skill, get_skill_set, get_workflow, reports, ...). No MCP,
+model, or business logic lives in this proxy.
 """
 
 import json
@@ -18,7 +31,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response, StreamingResponse
 
 PORT = int(os.environ.get("PORT", "8080"))
-UPSTREAM = os.environ.get("UPSTREAM_MCP", "http://127.0.0.1:5050/mcp")
+UPSTREAM = os.environ.get("UPSTREAM_MCP", "http://127.0.0.1:5051/mcp")
 NODE_UI_URL = os.environ.get("NODE_UI_URL", "http://127.0.0.1:4000")
 HEALTH_TIMEOUT = float(os.environ.get("HEALTH_TIMEOUT", "5"))
 
