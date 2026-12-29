@@ -7,8 +7,6 @@ etc. This FastAPI process only:
   * relays every POST/GET /mcp request transparently to the Node MCP server;
   * reverse-proxies the Publisher web UI and REST API;
   * keeps /context/healthz (and /healthz) for the Cloud Run startup probe.
-
-There is no RAG interception, intent graph, or ChromaDB lookup here.
 """
 
 import json

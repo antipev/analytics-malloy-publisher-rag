@@ -11,12 +11,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Malloy Publisher server globally (all MCP tools + model retrieval are native).
 RUN npm install -g @malloy-publisher/server@0.31.2
 
-# Python virtual environment: thin FastAPI reverse proxy only (fastapi, uvicorn, httpx).
+# Python virtual environment for the thin FastAPI reverse proxy.
 ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-COPY context/orchestration/requirements.txt /tmp/requirements.txt
+COPY context/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 WORKDIR /app

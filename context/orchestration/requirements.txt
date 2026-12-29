@@ -1,6 +1,0 @@
-# Python deps for the thin MCP/UI reverse proxy (FastAPI + httpx).
-# The Node @malloy-publisher/server owns all MCP tools and model context;
-# no RAG/ChromaDB dependencies are needed.
-fastapi
-uvicorn
-httpx

@@ -1,105 +1,81 @@
-# Analytics Malloy Publisher & AI Semantic Layer
+# Malloy Publisher Service & Semantic Layer
 
-A production-grade **Malloy Semantic Layer and AI Agent Service** built on DuckDB and Google Cloud Run. 
+A single Google Cloud Run service that serves the canonical Malloy semantic
+packages authored in
+[`analytics-engineering`](https://github.com/antipev/analytics-engineering) for
+both human analysts (Malloy Publisher web UI) and AI agents (native Publisher MCP).
 
-It serves the canonical Malloy semantic packages supplied by `analytics-engineering` (`comics`, `jaffle_shop`, `subscription_b2b`) and provides a single, unified Cloud Run service that delivers **both** an interactive web dashboard for human analysts and an Agentic RAG MCP endpoint for AI assistants.
+Malloy Publisher 0.31.2 provides all model context, bundled/package skills,
+workflows, reports and query execution natively. This repository contains the
+Cloud Run packaging plus a thin Python reverse proxy for the single public port.
 
 ---
 
-## 🌐 Live Production Endpoints
+## Live production endpoints
 
-| Audience | Access Point | What It Provides |
+| Audience | Access point | What it provides |
 | :--- | :--- | :--- |
-| **Humans & Analysts** | **[Web UI](https://malloy-publisher-mcp-bolcwt6srq-nn.a.run.app/)** | Interactive Visual Explorer, pre-built business dashboards, and data app reports in your browser |
-| **AI Agents & LLMs** | **[MCP Endpoint](https://malloy-publisher-mcp-bolcwt6srq-nn.a.run.app/mcp)** | Model Context Protocol (MCP) server powered by sub-millisecond Intent Graph RAG & ChromaDB |
-| **Spreadsheet Users** | **[Google Apps Script](https://script.google.com/macros/s/AKfycbzfCG7RNWVxVkaiHiGdeGKf9d74co43LzjjEZj_JqPH-fRKQINcSwsLJezBryfy39FQ/exec)** | Direct analytical endpoint integration with Google Sheets |
+| **Humans & analysts** | **[Web UI](https://malloy-publisher-mcp-bolcwt6srq-nn.a.run.app/)** | Interactive Explorer, reports/dashboards, package pages and READMEs |
+| **AI agents & LLMs** | **[MCP endpoint](https://malloy-publisher-mcp-bolcwt6srq-nn.a.run.app/mcp)** | Native Malloy Publisher MCP: model context, skills, reports and queries |
+| **Spreadsheet users** | **[Google Apps Script](https://script.google.com/macros/s/AKfycbzfCG7RNWVxVkaiHiGdeGKf9d74co43LzjjEZj_JqPH-fRKQINcSwsLJezBryfy39FQ/exec)** | Google Sheets integration |
 
 ---
 
-## 💡 How It Works (All-in-One Cloud Run Container)
+## How it works
 
-Rather than maintaining and paying for two separate servers, the service runs as a **single, unified container** on Google Cloud Run:
+One Cloud Run container runs two processes:
 
 ```mermaid
 flowchart LR
-    User["Human User (Browser)"] -->|"GET /"| CloudRun["Google Cloud Run (:5050)<br>Unified Container"]
-    Agent["AI Agent (Antigravity / Claude)"] -->|"POST /mcp"| CloudRun
-    
-    subgraph Container ["Inside the Container"]
-        Gateway["Python FastAPI Gateway"]
-        NodeUI["Node Malloy Publisher (UI on :4000)"]
-        NodeEngine["Node DuckDB Engine (:5050)"]
-        RAG["Stage 3 RAG Engine<br>(Intent Graph + ChromaDB)"]
-        
-        Gateway -->|"Web traffic (/)"| NodeUI
-        Gateway -->|"AI queries (/mcp)"| RAG
-        RAG -->|"Execute SQL"| NodeEngine
+    User["Human (browser)"] -->|"GET /"| CloudRun["Cloud Run :5050"]
+    Agent["AI agent"] -->|"POST /mcp"| CloudRun
+
+    subgraph Container["Inside the container"]
+        Proxy["Thin Python FastAPI proxy<br/>/mcp relay · UI proxy · /context/healthz"]
+        MCP["Node Malloy Publisher MCP<br/>127.0.0.1:5051"]
+        UI["Node Malloy Publisher UI/REST<br/>127.0.0.1:4000"]
+        MD["MotherDuck"]
+
+        CloudRun --> Proxy
+        Proxy -->|"/mcp"| MCP
+        Proxy -->|"UI / REST"| UI
+        MCP --> MD
+        UI --> MD
     end
 ```
 
-### Business Benefits:
-* 💰 **50% Lower Hosting Cost:** A single Cloud Run container serves both web users and AI agents.
-* 🔗 **One Domain:** Humans visit the link directly; AI agents append `/mcp`.
-* 🎯 **100% Data Consistency:** The visual dashboards and AI queries share the exact same underlying DuckDB semantic models.
+- **Node Publisher** owns every MCP tool: `get_context`, `execute_query`,
+  `compile_model`, `reload_package`, `get_skill`, `get_skill_set`,
+  `get_workflow`, `list_packages`, `list_reports`, `show_report`, etc.
+- **Thin proxy** only forwards requests and exposes `/context/healthz` for the
+  Cloud Run startup probe. There is no custom retrieval engine or search index.
+- Packages are synced from `analytics-engineering/semantic_layer/workspace/` at
+  build time into the gitignored `workspace/semantic_layer/` directory.
 
 ---
 
-## 📚 Documentation Map
+## Documentation
 
-Navigate the project documentation using the architecture map below:
-
-```mermaid
-flowchart TD
-    README["README.md<br><b>(Executive Overview & Central Map)</b>"]
-    DEPLOY["DEPLOYMENT.md<br><b>(How to Deploy & Connect Clients)</b>"]
-    TEST["context/TEST.md<br><b>(Live Test Proof & Financial Benchmarks)</b>"]
-    CONTEXT["context/README.md<br><b>(Deep-Dive Technical Architecture)</b>"]
-
-    README --> DEPLOY
-    README --> TEST
-    README --> CONTEXT
-
-    click DEPLOY "./DEPLOYMENT.md" "Open Deployment Guide"
-    click TEST "./context/TEST.md" "Open Live Test Results"
-    click CONTEXT "./context/README.md" "Open Technical Architecture"
-```
-
-
-| Guide | Purpose | Key Contents |
-| :--- | :--- | :--- |
-| 🚀 **[`DEPLOYMENT.md`](./DEPLOYMENT.md)** | **Operations & Deployment** | Step-by-step local launch, Cloud Run single-container deployment, and Antigravity CLI (agy) connection. |
-| 🧪 **[`context/TEST.md`](./context/TEST.md)** | **Live Test Proof & Results** | Verification of all 6 analytical test cases against live Cloud Run, plus dual-process (UI + MCP) verification. |
-| 🧠 **[`context/README.md`](./context/README.md)** | **Technical Deep Dive** | Internal mechanics of AST extraction, 3-Layer Intent Graph, ChromaDB vector indexing, and RAG retrieval. |
-
-> **Note:** `workspace/semantic_layer/` is a generated build artifact. The `analytics-engineering` workflow copies the canonical `comics`, `jaffle_shop`, and `subscription_b2b` packages into this directory immediately before Cloud Build, and `.gitignore` excludes it. It does **not** appear in this repository on GitHub; it exists only in the CI build context and the deployed image. See [`DEPLOYMENT.md`](./DEPLOYMENT.md) and runbook §9A.
+| Guide | Purpose |
+| :--- | :--- |
+| **[`DEPLOYMENT.md`](./DEPLOYMENT.md)** | Local run, Cloud Run deployment, probes, token rotation and connecting AI clients |
 
 ---
 
-## 🤖 AI Agent Skills & Capabilities
+## Quick start
 
-The repository equips AI agents (Antigravity CLI `agy`, Antigravity IDE, and Claude) with **30 modular Malloy skills** linked from [`.claude/skills`](./.claude/skills) into [`.agents/skills`](./.agents/skills).
+### Run locally (Web UI)
 
-| Category | Skills Included | Purpose |
-| :--- | :--- | :--- |
-| **Index & Workflow Drivers** | `malloy`, `malloy-getting-started`, `malloy-modeling`, `malloy-analysis` | Top-level orchestrators for modeling and analysis workflows over MCP. |
-| **Modeling & Schema Design** | `malloy-discover`, `malloy-scope`, `malloy-define`, `malloy-model`, `malloy-lookml-review`, `malloy-document`, `malloy-gotchas-modeling`, `malloy-review`, `malloy-publish` | End-to-end data modeling, tagging, compile checks, and publishing. |
-| **Querying & Analysis** | `malloy-queries`, `malloy-gotchas-queries`, `malloy-analyze`, `malloy-analysis-report`, `malloy-analysis-pitfalls`, `malloy-patterns`, `malloy-phrase-detection` | Query construction, reporting, and statistical pitfalls. |
-| **Data Apps & Dashboards** | `malloy-charts`, `malloy-gotchas-rendering`, `malloy-notebooks`, `malloy-notebook-chat`, `malloy-html-data-apps`, `malloy-html-data-app-runtime`, `malloy-html-data-app-embedding` | Chart rendering, interactive notebooks (`.malloynb`), and HTML data apps. |
-| **Optimization & Debugging** | `malloy-debug`, `malloy-materialization`, `malloy-materialization-tuning` | Compiler diagnostics and DuckDB persistence table performance tuning. |
-
----
-
-## ⚡ Quick Start
-
-### 1. Run Locally (Web UI)
 ```bash
-# Start Malloy Publisher pointing to workspace
+export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
+./scripts/sync_semantic_layer.sh
 malloy-publisher --init --root ./workspace --port 4000
 ```
-Open **`http://localhost:4000`** in your browser to view the interactive Visual Explorer.
 
-### 2. Connect Antigravity CLI (`agy`) to the Live Cloud Run Service
-Configure your `~/.gemini/antigravity-cli/settings.json` (or `.agents/settings.json`):
+Open `http://localhost:4000`.
+
+### Connect Antigravity CLI / Claude to the live service
+
 ```json
 {
   "mcpServers": {
@@ -112,9 +88,9 @@ Configure your `~/.gemini/antigravity-cli/settings.json` (or `.agents/settings.j
   }
 }
 ```
-Then run `agy` in your terminal and type `/mcp list` to access certified Malloy tools! (See [DEPLOYMENT.md](./DEPLOYMENT.md#7-connecting-ai-clients-antigravity-cli---agy) for detailed setup).
 
-### 3. Verify Live MCP via `curl`
+### Verify live MCP via curl
+
 ```bash
 curl -X POST https://malloy-publisher-mcp-bolcwt6srq-nn.a.run.app/mcp \
   -H "Content-Type: application/json" \
@@ -122,21 +98,15 @@ curl -X POST https://malloy-publisher-mcp-bolcwt6srq-nn.a.run.app/mcp \
   -d '{
     "jsonrpc": "2.0",
     "id": 1,
-    "method": "tools/call",
-    "params": {
-      "name": "malloy_getContext",
-      "arguments": {
-        "environmentName": "workspace",
-        "packageName": "subscription_b2b",
-        "query": "What was customer ARR at each quarter-end date?"
-      }
-    }
+    "method": "tools/list",
+    "params": {}
   }'
 ```
 
 ---
 
-## 🔗 Official Resources
-* [Malloy Official Documentation](https://docs.malloydata.dev/)
-* [Malloy Modeling Best Practices](https://docs.malloydata.dev/documentation/language/modeling)
-* [Malloy Publisher GitHub Repository](https://github.com/malloydata/malloy-publisher)
+## Official resources
+
+- [Malloy documentation](https://docs.malloydata.dev/)
+- [Malloy modeling best practices](https://docs.malloydata.dev/documentation/language/modeling)
+- [Malloy Publisher](https://github.com/malloydata/malloy-publisher)

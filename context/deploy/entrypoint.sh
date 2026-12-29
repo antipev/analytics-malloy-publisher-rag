@@ -56,7 +56,7 @@ export NODE_UI_URL="${NODE_UI_URL:-http://127.0.0.1:${NODE_UI_PORT}}"
 
 echo "[entrypoint] Starting thin Python MCP/UI proxy on PORT=${PORT:-8080} ..."
 cd "$CTX_DIR"
-python3 step_3_mcp_server/step_3_mcp_dual_pathway_server.py &
+python3 mcp_proxy.py &
 PYTHON_PID=$!
 
 # Wait for either process to exit; if one dies, terminate both and exit

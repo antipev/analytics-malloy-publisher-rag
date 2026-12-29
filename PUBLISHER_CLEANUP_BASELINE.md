@@ -1,4 +1,4 @@
-# RAG cleanup baseline — pre-cleanup production snapshot
+# Publisher cleanup baseline — pre-cleanup production snapshot
 
 - Captured (UTC): `2026-12-29T16:47:12.393029+00:00`
 - Production revision: `malloy-publisher-mcp-00054-cn6` (100% traffic)
@@ -91,7 +91,7 @@
 }
 ```
 
-## Custom RAG gateway baseline (to be retired)
+## Legacy gateway baseline (replaced by thin proxy)
 
 - `/context/healthz` before cleanup:
 ```json
@@ -224,4 +224,4 @@
 }
 ```
 
-> Note: `get_context` calls are served by native Publisher 0.31.2 retrieval; the Python gateway only intercepts the legacy `malloy_getContext` name, which is not in `tools/list`.
+> Note: `get_context` calls are served by native Publisher 0.31.2 retrieval; the thin Python proxy relays all modern MCP tools verbatim.
