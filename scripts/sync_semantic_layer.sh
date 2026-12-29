@@ -4,12 +4,11 @@ set -Eeuo pipefail
 SOURCE="${1:-../analytics-engineering/semantic_layer/workspace}"
 DEST="${2:-workspace/semantic_layer}"
 
-for package in comics jaffle_shop subscription_b2b; do
-  if [ ! -f "${SOURCE}/${package}/publisher.json" ]; then
-    echo "[error] Missing package: ${SOURCE}/${package}/publisher.json" >&2
-    exit 1
-  fi
-done
+[ -d "$SOURCE" ] || { echo "[error] Missing package source directory: ${SOURCE}" >&2; exit 1; }
+
+shopt -s nullglob
+packages=("$SOURCE"/*/publisher.json)
+[ "${#packages[@]}" -gt 0 ] || { echo "[error] No packages (publisher.json) found under ${SOURCE}" >&2; exit 1; }
 
 mkdir -p "$DEST"
 
@@ -17,4 +16,4 @@ rsync -a --delete \
   "${SOURCE}/" \
   "${DEST}/"
 
-echo "[sync] Copied semantic packages to ${DEST}"
+echo "[sync] Copied ${#packages[@]} semantic package(s) to ${DEST}"

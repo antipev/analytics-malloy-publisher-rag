@@ -21,8 +21,7 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 WORKDIR /app
 
-# Copy Publisher config, synced packages, and proxy/entrypoint code.
-COPY malloy-config.json ./
+# Copy Publisher workspace config, synced packages, and proxy/entrypoint code.
 COPY workspace/ ./workspace/
 COPY context/ ./context/
 

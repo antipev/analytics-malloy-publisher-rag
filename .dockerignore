@@ -1,15 +1,9 @@
-# Local dev artifacts that must not ship into the image
-workspace-local/
-node_modules/
+# Local artifacts excluded from the Docker build context
+.git
+**/__pycache__/
+**/.venv*/
 **/node_modules/
 **/publisher.db*
 **/publisher_data/
-workspace/publisher.db*
-workspace/publisher_data/
-context/.venv/
-context/.venv-index/
-**/.venv-index/
-context/__pycache__/
-**/__pycache__/
-.git/
-V3/
+workspace-local/
+.vscode/

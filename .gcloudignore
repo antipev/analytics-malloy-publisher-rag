@@ -1,28 +1,11 @@
-# 1. Ignore Malloy Publisher local state
-publisher.db*
-.publisher.db*
-publisher_data/
+# Local artifacts excluded from Cloud Build upload
+.git
+.gitignore
+**/__pycache__/
+**/.venv*/
+**/node_modules/
 **/publisher.db*
 **/publisher_data/
-workspace/publisher.db*
-workspace/publisher_data/
 workspace-local/
-
-# 2. Ignore DuckDB temporary spill files
-**/*.tmp/
-**/duckdb_temp_storage_*
-**/*.duckdb.tmp/
-
-# 3. Standard Development Bloat
-.git/
-.gitignore
-node_modules/
-**/node_modules/
-**/.venv/
-**/.venv-index/
-**/__pycache__/
-context/chroma_db/
 .vscode/
-.DS_Store
 *.log
-V3/
