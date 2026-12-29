@@ -1,22 +1,20 @@
 #!/bin/bash
 # ==============================================================================
-# Cloud Run Dual-Process Supervisor:
-# Runs the Node Malloy Publisher (execution & UI) + Stage 3 Python MCP Server (RAG)
-# together in ONE container, listening on Cloud Run's $PORT (default 8080).
+# Cloud Run Dual-Process Supervisor (single container):
+#   Node Malloy Publisher -> 127.0.0.1:4000 (UI/REST) + 127.0.0.1:5051 (internal MCP)
+#   Thin Python gateway   -> $PORT (public MCP relay + UI proxy + /context/healthz)
 #
-#   Node publisher  -> 127.0.0.1:4000  (UI & REST API)
-#   Node publisher  -> 127.0.0.1:5050  (internal query execution engine)
-#   Python server   -> PORT / 8080     (public Cloud Run MCP gateway + UI proxy)
-#
-# Features:
-#   * Answers malloy_getContext via Stage 3 Dual-Pathway (Path A in-RAM + Path B ChromaDB)
-#   * Relays all execution queries to Node publisher on 127.0.0.1:5050
-#   * Proxies all UI & REST requests to Node publisher on 127.0.0.1:4000
-#   * Traps SIGTERM and SIGINT to gracefully terminate both processes
+# The Node Publisher owns all MCP tools and model retrieval (get_context,
+# execute_query, get_skill, get_workflow, reports...). The Python process is only
+# a transparent reverse proxy and startup-probe endpoint.
 # ==============================================================================
 set -e
 
-CTX_DIR="/app/context"
+APP_ROOT="${APP_ROOT:-/app}"
+CTX_DIR="${CTX_DIR:-${APP_ROOT}/context}"
+WORKSPACE_ROOT="${WORKSPACE_ROOT:-${APP_ROOT}/workspace}"
+NODE_UI_PORT="${NODE_UI_PORT:-4000}"
+NODE_MCP_PORT="${NODE_MCP_PORT:-5051}"
 NODE_PID=""
 PYTHON_PID=""
 
@@ -30,30 +28,33 @@ cleanup() {
 
 trap cleanup TERM INT
 
-echo "[entrypoint] Starting Malloy Publisher (Node) on 127.0.0.1:4000 (UI) and 127.0.0.1:5050 (MCP) ..."
+echo "[entrypoint] Starting Malloy Publisher (Node) on 127.0.0.1:${NODE_UI_PORT} (UI) and 127.0.0.1:${NODE_MCP_PORT} (MCP) ..."
 malloy-publisher \
   --init \
-  --root /app/workspace \
+  --root "${WORKSPACE_ROOT}" \
   --host 127.0.0.1 \
-  --port 4000 \
-  --mcp-port 5050 \
+  --port "${NODE_UI_PORT}" \
+  --mcp-port "${NODE_MCP_PORT}" \
   --no-mcp-config-file-enabled &
 NODE_PID=$!
 
-echo "[entrypoint] Waiting for Node MCP on 127.0.0.1:5050 ..."
+echo "[entrypoint] Waiting for Node MCP on 127.0.0.1:${NODE_MCP_PORT} ..."
 i=0
 until curl -s -o /dev/null --max-time 2 \
-      -X POST http://127.0.0.1:5050/mcp \
+      -X POST "http://127.0.0.1:${NODE_MCP_PORT}/mcp" \
       -H "Content-Type: application/json" \
       -H "Accept: application/json, text/event-stream" \
       -d '{"jsonrpc":"2.0","id":0,"method":"tools/list","params":{}}'; do
   i=$((i + 1))
-  [ "$i" -gt 60 ] && { echo "[entrypoint] Node MCP not ready after 60s; starting Stage 3 server anyway."; break; }
+  [ "$i" -gt 60 ] && { echo "[entrypoint] Node MCP not ready after 60s; starting thin proxy anyway."; break; }
   sleep 1
 done
 echo "[entrypoint] Node MCP is ready! (attempt $i)"
 
-echo "[entrypoint] Starting Stage 3 Dual-Pathway MCP Server on PORT=${PORT:-8080} ..."
+export UPSTREAM_MCP="${UPSTREAM_MCP:-http://127.0.0.1:${NODE_MCP_PORT}/mcp}"
+export NODE_UI_URL="${NODE_UI_URL:-http://127.0.0.1:${NODE_UI_PORT}}"
+
+echo "[entrypoint] Starting thin Python MCP/UI proxy on PORT=${PORT:-8080} ..."
 cd "$CTX_DIR"
 python3 step_3_mcp_server/step_3_mcp_dual_pathway_server.py &
 PYTHON_PID=$!

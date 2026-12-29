@@ -1,6 +1,6 @@
 FROM node:24-slim
 
-# Install system dependencies (curl, python3, pip, venv)
+# Install curl (entrypoint readiness probe) and Python for the thin MCP/UI proxy.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     python3 \
@@ -8,10 +8,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Malloy Publisher server globally
+# Install Malloy Publisher server globally (all MCP tools + model retrieval are native).
 RUN npm install -g @malloy-publisher/server@0.31.2
 
-# Create Python virtual environment and install RAG dependencies
+# Python virtual environment: thin FastAPI reverse proxy only (fastapi, uvicorn, httpx).
 ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
@@ -21,28 +21,15 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 WORKDIR /app
 
-# Copy configuration, workspace, and context
 COPY malloy-config.json ./
 COPY workspace/ ./workspace/
 COPY context/ ./context/
 
-# Install context JS dependencies for Malloy AST compilation
-WORKDIR /app/context
-RUN npm install --omit=dev
-WORKDIR /app
-
-# Run context pipeline to refresh ChromaDB and RAG Intent Graph at build time
-ENV PYTHONPATH="/app/context:/app/context/shared"
-RUN python3 /app/context/orchestration/run_context_pipeline.py --all --fresh --index-chroma
-
-# Ensure entrypoint script is executable
 RUN chmod +x ./context/deploy/entrypoint.sh
-
-# Cleanup any stale local database files
-RUN rm -rf ./workspace/publisher.db* \
-           ./workspace/publisher_data/
+RUN rm -rf ./workspace/publisher.db* ./workspace/publisher_data/
 
 ENV MALLOY_SERVER_MODE=mcp
+ENV PORT=8080
 
 EXPOSE 8080
 
