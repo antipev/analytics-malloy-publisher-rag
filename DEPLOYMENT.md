@@ -28,7 +28,7 @@ In a multi-package repository architecture, `.malloy` models must run seamlessly
   ```malloy
   source: distribution_centers_raw is duckdb.table('1_raw_views/distribution_centers/*.parquet')
   ```
-* **Malloy Publisher (Local & Cloud Run):** When running `npx @malloy-publisher/server --server_root ./workspace`, Publisher automatically isolates each package and anchors DuckDB's `workingDirectory` directly to the package root (`workspace/thelook_ecommerce/` or `/app/workspace/thelook_ecommerce/` in Docker). `1_raw_views/...` resolves natively.
+* **Malloy Publisher (Local & Cloud Run):** When running `malloy-publisher --root ./workspace`, Publisher automatically isolates each package and anchors DuckDB's `workingDirectory` directly to the package root (`workspace/thelook_ecommerce/` or `/app/workspace/thelook_ecommerce/` in Docker). `1_raw_views/...` resolves natively.
 * **VS Code Malloy Extension:** When developers open the repository root (`analytics-malloy-publisher`) in VS Code, DuckDB defaults its search path to the workspace root. Without configuration, DuckDB searches for `/analytics-malloy-publisher/1_raw_views/...` and throws:
   `IO Error: No files found that match the pattern "1_raw_views/distribution_centers/*.parquet"`
 
@@ -130,7 +130,7 @@ export PATH="/home/maxantipev/.nvm/versions/node/v20.20.0/bin:$PATH"
 export PATH="$HOME/.nvm/versions/node/v20.20.0/bin:$PATH"
 
 # Start Malloy Publisher UI pointing to the workspace
-npx @malloy-publisher/server --init --server_root ./workspace --port 4000
+malloy-publisher --init --root ./workspace --port 4000
 
 ```
 
@@ -143,7 +143,7 @@ npx @malloy-publisher/server --init --server_root ./workspace --port 4000
 When modifying `.malloy` models or notebooks, launch with `--watch-env` so Publisher reloads edits in place:
 
 ```bash
-npx @malloy-publisher/server --init --server_root ./workspace --port 4000 --watch-env workspace
+malloy-publisher --init --root ./workspace --port 4000 --watch-env workspace
 ```
 
 ### Local Health & Diagnostic Endpoints
@@ -164,7 +164,7 @@ To run both the execution engine and the Python Dual-Pathway AI RAG gateway on y
 ### Terminal 1: Launch Execution Engine & Node MCP
 ```bash
 export PATH="$HOME/.nvm/versions/node/v20.20.0/bin:$PATH"
-npx @malloy-publisher/server --init --server_root ./workspace --port 4000 --mcp_port 5050
+malloy-publisher --init --root ./workspace --port 4000 --mcp_port 5050
 ```
 
 ### Terminal 2: Launch Stage 3 Dual-Pathway Python MCP Gateway

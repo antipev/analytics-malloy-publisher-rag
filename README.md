@@ -96,7 +96,7 @@ The repository equips AI agents (Antigravity CLI `agy`, Antigravity IDE, and Cla
 ### 1. Run Locally (Web UI)
 ```bash
 # Start Malloy Publisher pointing to workspace
-npx @malloy-publisher/server --init --server_root ./workspace --port 4000
+malloy-publisher --init --root ./workspace --port 4000
 ```
 Open **`http://localhost:4000`** in your browser to view the interactive Visual Explorer.
 

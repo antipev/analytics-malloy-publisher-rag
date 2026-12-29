@@ -31,12 +31,13 @@ cleanup() {
 trap cleanup TERM INT
 
 echo "[entrypoint] Starting Malloy Publisher (Node) on 127.0.0.1:4000 (UI) and 127.0.0.1:5050 (MCP) ..."
-npx @malloy-publisher/server \
+malloy-publisher \
   --init \
-  --server_root /app/workspace \
+  --root /app/workspace \
   --host 127.0.0.1 \
   --port 4000 \
-  --mcp_port 5050 &
+  --mcp-port 5050 \
+  --no-mcp-config-file-enabled &
 NODE_PID=$!
 
 echo "[entrypoint] Waiting for Node MCP on 127.0.0.1:5050 ..."

@@ -1,4 +1,4 @@
-FROM node:20-slim
+FROM node:24-slim
 
 # Install system dependencies (curl, python3, pip, venv)
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Malloy Publisher server globally
-RUN npm install -g @malloy-publisher/server@0.0.244
+RUN npm install -g @malloy-publisher/server@0.31.2
 
 # Create Python virtual environment and install RAG dependencies
 ENV VIRTUAL_ENV=/opt/venv
