@@ -25,6 +25,10 @@
         {
           "name": "jaffle_shop",
           "location": "./semantic_layer/jaffle_shop"
+        },
+        {
+          "name": "subscription_b2b",
+          "location": "./semantic_layer/subscription_b2b"
         }
       ]
     }
