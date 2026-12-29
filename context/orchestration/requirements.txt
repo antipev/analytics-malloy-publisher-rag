@@ -1,8 +1,6 @@
-# Python deps for the Option-2 front server (ChromaDB RAG + FastAPI MCP relay).
-# Install with:  pip install -r requirements.txt
-chromadb
-# ChromaDB 1.x calls Tokenizer.enable_truncation(), removed in tokenizers 1.0.
-tokenizers<1.0
+# Python deps for the thin MCP/UI reverse proxy (FastAPI + httpx).
+# The Node @malloy-publisher/server owns all MCP tools and model context;
+# no RAG/ChromaDB dependencies are needed.
 fastapi
 uvicorn
 httpx
