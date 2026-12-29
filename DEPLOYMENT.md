@@ -19,61 +19,70 @@ This guide details how to run the **Malloy Publisher UI** and **Malloy Publisher
 
 ---
 
-## 2. DuckDB Parquet Path Resolution Architecture (CRITICAL)
+## 2. Canonical Package Supply and Workspace Layout
 
-In a multi-package repository architecture, `.malloy` models must run seamlessly in both **VS Code (interactive modeling)** and **Malloy Publisher (production web/MCP engine & Cloud Run)**.
+All served packages are authored in the `analytics-engineering` repository under
+`semantic_layer/workspace/`:
 
-### The Challenge
-* **Model Encapsulation:** Packages inside `workspace/` (such as `workspace/thelook_ecommerce/`) are self-contained. Their models reference Parquet files using clean package-relative paths:
-  ```malloy
-  source: distribution_centers_raw is duckdb.table('1_raw_views/distribution_centers/*.parquet')
-  ```
-* **Malloy Publisher (Local & Cloud Run):** When running `malloy-publisher --root ./workspace`, Publisher automatically isolates each package and anchors DuckDB's `workingDirectory` directly to the package root (`workspace/thelook_ecommerce/` or `/app/workspace/thelook_ecommerce/` in Docker). `1_raw_views/...` resolves natively.
-* **VS Code Malloy Extension:** When developers open the repository root (`analytics-malloy-publisher`) in VS Code, DuckDB defaults its search path to the workspace root. Without configuration, DuckDB searches for `/analytics-malloy-publisher/1_raw_views/...` and throws:
-  `IO Error: No files found that match the pattern "1_raw_views/distribution_centers/*.parquet"`
+- `comics`
+- `jaffle_shop`
+- `subscription_b2b`
 
-### The Solution: Top-Level `malloy-config.json`
-To bridge the developer environment with the production server, the root configuration file [`malloy-config.json`](./malloy-config.json) explicitly maps DuckDB's working directory to the active package:
+This Publisher repository no longer stores package files. Before a local or
+Cloud Build, sync the canonical packages into the generated, gitignored
+`workspace/semantic_layer/` directory:
 
-```json
-{
-    "connections": {
-        "bigquery": {
-          "is": "bigquery",
-          "defaultProjectId": "my-1-st-project-training"
-        },
-        "duckdb": {
-            "is": "duckdb",
-            "workingDirectory": "workspace/thelook_ecommerce"
-        }
-    }
-}
+```bash
+./scripts/sync_semantic_layer.sh
 ```
 
-### Result: 100% Dual-Environment Compatibility
-1. **In VS Code:** The Malloy extension discovers the root `malloy-config.json` and routes DuckDB queries into `workspace/thelook_ecommerce/`, allowing full interactive execution, schema discovery, and query previews.
-2. **In Malloy Publisher:** The server uses its built-in package sandboxing, ignoring the IDE config and serving `thelook_ecommerce` directly.
-3. **In Cloud Run (Docker):** Standard package-relative paths work out-of-the-box with zero path rewrites, symlinks, or container modifications.
+`workspace/publisher.config.json` points at `./semantic_layer/<package>` for all
+three packages. They use the shared `motherduck` connection and read
+`data_warehouse_demo.marts`, so `MOTHERDUCK_TOKEN` must be present in the process
+environment locally and is injected from Secret Manager on Cloud Run.
+
+The root `malloy-config.json` points DuckDB tooling at the same generated
+workspace directory for local authoring.
 
 ---
 
-## 3. DuckDB Database Preparation (Optional Standalone File)
+## 3. Package Configuration
 
-Each package in Malloy Publisher automatically receives its own DuckDB sandbox when querying `.parquet` files directly via `duckdb.table(...)`. 
+`workspace/publisher.config.json` defines the single `workspace` environment:
 
-If you wish to create a standalone consolidated DuckDB database file (`thelook.db`):
-
-```bash
-duckdb thelook.db <<EOF
-CREATE TABLE distribution_centers AS SELECT * FROM read_parquet('workspace/thelook_ecommerce/1_raw_views/distribution_centers/*.parquet');
-CREATE TABLE events               AS SELECT * FROM read_parquet('workspace/thelook_ecommerce/1_raw_views/events/*.parquet');
-CREATE TABLE inventory_items      AS SELECT * FROM read_parquet('workspace/thelook_ecommerce/1_raw_views/inventory_items/*.parquet');
-CREATE TABLE order_items          AS SELECT * FROM read_parquet('workspace/thelook_ecommerce/1_raw_views/order_items/*.parquet');
-CREATE TABLE products             AS SELECT * FROM read_parquet('workspace/thelook_ecommerce/1_raw_views/products/*.parquet');
-CREATE TABLE users                AS SELECT * FROM read_parquet('workspace/thelook_ecommerce/1_raw_views/users/*.parquet');
-CREATE TABLE orders               AS SELECT * FROM read_parquet('workspace/thelook_ecommerce/1_raw_views/orders/*.parquet');
-.exit
-EOF
+```json
+{
+  "frozenConfig": false,
+  "environments": [
+    {
+      "name": "workspace",
+      "connections": [
+        {
+          "name": "motherduck",
+          "type": "motherduck",
+          "motherduckConnection": {
+            "accessToken": "${MOTHERDUCK_TOKEN}",
+            "database": "data_warehouse_demo"
+          }
+        }
+      ],
+      "packages": [
+        {
+          "name": "comics",
+          "location": "./semantic_layer/comics"
+        },
+        {
+          "name": "jaffle_shop",
+          "location": "./semantic_layer/jaffle_shop"
+        },
+        {
+          "name": "subscription_b2b",
+          "location": "./semantic_layer/subscription_b2b"
+        }
+      ]
+    }
+  ]
+}
 ```
 
 ---
@@ -101,16 +110,16 @@ The workspace configuration links environment `workspace` to packages within `wo
       ],
       "packages": [
         {
-          "name": "thelook_ecommerce",
-          "location": "./thelook_ecommerce"
-        },
-        {
           "name": "comics",
           "location": "./semantic_layer/comics"
         },
         {
           "name": "jaffle_shop",
           "location": "./semantic_layer/jaffle_shop"
+        },
+        {
+          "name": "subscription_b2b",
+          "location": "./semantic_layer/subscription_b2b"
         }
       ]
     }
@@ -118,15 +127,13 @@ The workspace configuration links environment `workspace` to packages within `wo
 }
 ```
 
-`thelook_ecommerce` uses the bundled DuckDB/Parquet data. `comics` and `jaffle_shop` use the `motherduck` connection, so `MOTHERDUCK_TOKEN` must be set in the process environment (locally) or injected from Secret Manager (Cloud Run).
+All three packages use the `motherduck` connection, so `MOTHERDUCK_TOKEN` must be set in the process environment (locally) or injected from Secret Manager (Cloud Run).
 
 ### Quick Start: Launch Web UI
 Run the official Malloy Publisher server from the repository root:
 
 ```bash
-# Ensure Node 20+ is in PATH
-####export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
-export PATH="/home/maxantipev/.nvm/versions/node/v24.18.0/bin:$PATH"
+# Ensure Node 24+ is in PATH
 export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
 
 # Start Malloy Publisher UI pointing to the workspace
@@ -135,9 +142,9 @@ malloy-publisher --init --root ./workspace --port 4000
 ```
 
 1. Open your web browser to: **`http://localhost:4000`**
-2. You will see the **workspace** environment with the **thelook_ecommerce** package.
-3. Click on **`ecommerce_explore`** to open the interactive Visual Explorer (drag and drop dimensions, measures, filters, and run queries).
-4. Click on **`business_pulse`** under Dashboards to view pre-rendered KPIs, line charts, and brand ranking tables.
+2. You will see the **workspace** environment with the `comics`, `jaffle_shop`, and `subscription_b2b` packages.
+3. Open `index.malloy` in a package to query its exported explores.
+4. Open Reports for the Jaffle Shop profitability report or the Subscription B2B revenue and retention report.
 
 ### Active Development / Live Reload (Watch Mode)
 When modifying `.malloy` models or notebooks, launch with `--watch-env` so Publisher reloads edits in place:
@@ -212,7 +219,8 @@ The current architecture merges both into a **single, cost-effective container**
 
    > `scripts/sync_semantic_layer.sh` copies `semantic_layer/workspace/*` into
    > `workspace/semantic_layer/` before the build — that directory is generated and
-   > gitignored, so a checkout alone does not contain the `jaffle_shop`/`comics` packages.
+   > gitignored, so a checkout alone does not contain the `comics`,
+   > `jaffle_shop`, or `subscription_b2b` packages.
    >
    > There is only **one** config now, `workspace/publisher.config.json`, for both the
    > build and the server. The build recompiles and re-indexes every package in it, so
@@ -429,7 +437,7 @@ python3 - <<'PY'
 import chromadb
 col = chromadb.PersistentClient(path='context/chroma_db').get_collection('malloy_subgraphs')
 for cid in {m['context'] for m in col.get(include=['metadatas'])['metadatas']}:
-    if cid not in {'workspace__thelook_ecommerce', 'workspace__comics', 'workspace__jaffle_shop'}:
+    if cid not in {'workspace__comics', 'workspace__jaffle_shop', 'workspace__subscription_b2b'}:
         print('deleting', cid); col.delete(where={'context': cid})
 PY
 ```

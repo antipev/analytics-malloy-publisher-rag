@@ -15,10 +15,6 @@
       ],
       "packages": [
         {
-          "name": "thelook_ecommerce",
-          "location": "./thelook_ecommerce"
-        },
-        {
           "name": "comics",
           "location": "./semantic_layer/comics"
         },

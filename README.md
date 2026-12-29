@@ -2,7 +2,7 @@
 
 A production-grade **Malloy Semantic Layer and AI Agent Service** built on DuckDB and Google Cloud Run. 
 
-It powers an eCommerce star-schema data model (`thelook_ecommerce`) and provides a single, unified Cloud Run service that delivers **both** an interactive web dashboard for human analysts and an Agentic RAG MCP endpoint for AI assistants.
+It serves the canonical Malloy semantic packages supplied by `analytics-engineering` (`comics`, `jaffle_shop`, `subscription_b2b`) and provides a single, unified Cloud Run service that delivers **both** an interactive web dashboard for human analysts and an Agentic RAG MCP endpoint for AI assistants.
 
 ---
 
@@ -70,15 +70,14 @@ flowchart TD
 | 🚀 **[`DEPLOYMENT.md`](./DEPLOYMENT.md)** | **Operations & Deployment** | Step-by-step local launch, Cloud Run single-container deployment, and Antigravity CLI (agy) connection. |
 | 🧪 **[`context/TEST.md`](./context/TEST.md)** | **Live Test Proof & Results** | Verification of all 6 analytical test cases against live Cloud Run, plus dual-process (UI + MCP) verification. |
 | 🧠 **[`context/README.md`](./context/README.md)** | **Technical Deep Dive** | Internal mechanics of AST extraction, 3-Layer Intent Graph, ChromaDB vector indexing, and RAG retrieval. |
-| 📊 **[`workspace/thelook_ecommerce/README.md`](./workspace/thelook_ecommerce/README.md)** | **eCommerce Data Package** | Star schema explores, raw views, staging refinements, and compiled HTML data apps. |
 
-> **Note:** `workspace/semantic_layer/` is a generated build artifact. The `analytics-engineering` workflow copies the canonical `comics` and `jaffle_shop` packages into this directory immediately before Cloud Build, and `.gitignore` excludes it. It does **not** appear in this repository on GitHub; it exists only in the CI build context and the deployed image. See [`DEPLOYMENT.md`](./DEPLOYMENT.md) and runbook §9A.
+> **Note:** `workspace/semantic_layer/` is a generated build artifact. The `analytics-engineering` workflow copies the canonical `comics`, `jaffle_shop`, and `subscription_b2b` packages into this directory immediately before Cloud Build, and `.gitignore` excludes it. It does **not** appear in this repository on GitHub; it exists only in the CI build context and the deployed image. See [`DEPLOYMENT.md`](./DEPLOYMENT.md) and runbook §9A.
 
 ---
 
 ## 🤖 AI Agent Skills & Capabilities
 
-The repository equips AI agents (Antigravity CLI `agy`, Antigravity IDE, and Claude) with **31 modular skills**: 30 official Malloy skills (linked from [`.claude/skills`](./.claude/skills) into [`.agents/skills`](./.agents/skills)) plus 1 custom domain skill specifically tailored to `thelook_ecommerce`.
+The repository equips AI agents (Antigravity CLI `agy`, Antigravity IDE, and Claude) with **30 modular Malloy skills** linked from [`.claude/skills`](./.claude/skills) into [`.agents/skills`](./.agents/skills).
 
 | Category | Skills Included | Purpose |
 | :--- | :--- | :--- |
@@ -87,7 +86,6 @@ The repository equips AI agents (Antigravity CLI `agy`, Antigravity IDE, and Cla
 | **Querying & Analysis** | `malloy-queries`, `malloy-gotchas-queries`, `malloy-analyze`, `malloy-analysis-report`, `malloy-analysis-pitfalls`, `malloy-patterns`, `malloy-phrase-detection` | Query construction, reporting, and statistical pitfalls. |
 | **Data Apps & Dashboards** | `malloy-charts`, `malloy-gotchas-rendering`, `malloy-notebooks`, `malloy-notebook-chat`, `malloy-html-data-apps`, `malloy-html-data-app-runtime`, `malloy-html-data-app-embedding` | Chart rendering, interactive notebooks (`.malloynb`), and HTML data apps. |
 | **Optimization & Debugging** | `malloy-debug`, `malloy-materialization`, `malloy-materialization-tuning` | Compiler diagnostics and DuckDB persistence table performance tuning. |
-| **Repository Domain Custom** | `malloy-query-best-practices` | Star schema conventions specifically for `thelook_ecommerce` (`ecommerce_explore`). |
 
 ---
 
@@ -129,8 +127,8 @@ curl -X POST https://malloy-publisher-mcp-bolcwt6srq-nn.a.run.app/mcp \
       "name": "malloy_getContext",
       "arguments": {
         "environmentName": "workspace",
-        "packageName": "thelook_ecommerce",
-        "query": "Which distribution centers were the most profitable in Q1 2026?"
+        "packageName": "subscription_b2b",
+        "query": "What was customer ARR at each quarter-end date?"
       }
     }
   }'

@@ -6,7 +6,7 @@
         },
         "duckdb": {
             "is": "duckdb",
-             "workingDirectory": "workspace/thelook_ecommerce"
+             "workingDirectory": "workspace/semantic_layer"
         }
     }
 }

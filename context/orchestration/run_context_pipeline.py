@@ -138,6 +138,22 @@ def index_chroma(packages: list | None = None, config_path: str = None):
     packages = packages if packages is not None else iter_packages(config_path=config_path)
     client = chromadb.PersistentClient(path=CHROMA_DIR)
     collection = client.get_or_create_collection(CHROMA_COLLECTION)
+    active_contexts = {p["context_id"] for p in packages}
+    try:
+        existing = collection.get(include=["metadatas"])
+        stale_ids = [
+            cid
+            for cid, meta in zip(
+                existing.get("ids", []),
+                existing.get("metadatas", []) or [],
+            )
+            if (meta or {}).get("context") not in active_contexts
+        ]
+        if stale_ids:
+            collection.delete(ids=stale_ids)
+            print(f"🧹 Pruned {len(stale_ids)} stale vector(s) for contexts not in config")
+    except Exception as exc:
+        print(f"⚠️ Could not prune stale vectors: {exc}", file=sys.stderr)
 
     total = 0
     skipped = []
