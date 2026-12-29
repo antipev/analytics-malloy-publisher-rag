@@ -125,9 +125,9 @@ Run the official Malloy Publisher server from the repository root:
 
 ```bash
 # Ensure Node 20+ is in PATH
-####export PATH="$HOME/.nvm/versions/node/v20.20.0/bin:$PATH"
-export PATH="/home/maxantipev/.nvm/versions/node/v20.20.0/bin:$PATH"
-export PATH="$HOME/.nvm/versions/node/v20.20.0/bin:$PATH"
+####export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
+export PATH="/home/maxantipev/.nvm/versions/node/v24.18.0/bin:$PATH"
+export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
 
 # Start Malloy Publisher UI pointing to the workspace
 malloy-publisher --init --root ./workspace --port 4000
@@ -163,8 +163,8 @@ To run both the execution engine and the Python Dual-Pathway AI RAG gateway on y
 
 ### Terminal 1: Launch Execution Engine & Node MCP
 ```bash
-export PATH="$HOME/.nvm/versions/node/v20.20.0/bin:$PATH"
-malloy-publisher --init --root ./workspace --port 4000 --mcp_port 5050
+export PATH="$HOME/.nvm/versions/node/v24.18.0/bin:$PATH"
+malloy-publisher --init --root ./workspace --port 4000 --mcp-port 5050
 ```
 
 ### Terminal 2: Launch Stage 3 Dual-Pathway Python MCP Gateway
