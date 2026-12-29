@@ -71,8 +71,8 @@ RUN chmod +x ./context/deploy/entrypoint.sh
 RUN rm -rf ./workspace/publisher.db* \
            ./workspace/publisher_data/
 
-ENV PACKAGE_LOAD_JOB_TIMEOUT_MS=600000
-ENV PACKAGE_LOAD_WORKERS=2
+ENV PUBLISHER_PACKAGE_LOAD_JOB_TIMEOUT_MS=600000
+ENV PUBLISHER_PACKAGE_LOAD_WORKERS=1
 ENV MALLOY_SERVER_MODE=mcp
 
 EXPOSE 8080
