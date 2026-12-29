@@ -111,6 +111,21 @@ def iter_packages(config_path: str = PUBLISHER_CONFIG_PATH) -> list:
                         explores = json.load(f).get("explores", [])
                     except json.JSONDecodeError:
                         explores = []
+            # Newer packages declare their published surface in index.malloy
+            # instead of publisher.json "explores". Read the explore files
+            # imported by index.malloy as the entry points; if no index.malloy
+            # exists, keep the legacy behavior (explores may be empty).
+            if not explores:
+                index_file = os.path.join(location_dir, "index.malloy")
+                if os.path.exists(index_file):
+                    with open(index_file, "r", encoding="utf-8") as f:
+                        index_text = f.read()
+                    import_paths = re.findall(
+                        r'^\s*import\s+(?:\{[^}]*\}\s+from\s+)?["\']([^"\']+\.malloy)["\']',
+                        index_text,
+                        re.M,
+                    )
+                    explores = import_paths
             explore_files = [
                 os.path.normpath(os.path.join(location_dir, e)) for e in explores
                 if os.path.exists(os.path.join(location_dir, e))
